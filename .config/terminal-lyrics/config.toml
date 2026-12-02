@@ -1,0 +1,4 @@
+word_by_word = false
+font = "block"
+visualizer = false
+case = "lower"

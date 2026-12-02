@@ -1,0 +1,18 @@
+# Runtime state / logs / local secrets
+*.log
+.last_wifi
+.vnc_geometry
+*.save
+.ssh_pass
+
+# Large binaries (wallpapers live in ~/Pictures/wallpapers)
+*.png
+*.mkv
+*.mp4
+
+# README screenshot is intentionally committed
+!assets/preview.png
+
+# Editor / OS junk
+.DS_Store
+*~

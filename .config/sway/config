@@ -1,0 +1,260 @@
+# sway config (v4) - converted from i3
+# Source: ~/.config/i3/config (kept intact, i3 install untouched)
+# Converted 2026-10-05 for sway 1.10.1
+# X11-only lines are commented as I3-X11 and replaced with SWAY equivalents.
+
+set $mod Mod1
+set $term alacritty
+set $menu rofi -show drun
+
+# Font (matches polybar / swaybar)
+font pango:JetBrainsMono Nerd Font 9
+
+# =========================
+# Startup
+# =========================
+
+exec --no-startup-id dex --autostart --environment sway
+exec --no-startup-id nm-applet
+# I3-X11: picom is X11-only, sway is its own compositor - disabled
+# exec --no-startup-id picom
+
+# SWAY: output names differ from X11 (HDMI-0 -> HDMI-A-1, DP-0 -> DP-1, etc).
+# Run `swaymsg -t get_outputs` on sway to list names.
+# I3-X11 was: xrandr --output HDMI-0 --off
+# output HDMI-A-1 disable
+
+# I3-X11: polybar is X11-only - disabled on sway. Using swaybar+i3blocks below.
+# exec_always --no-startup-id ~/.config/polybar/launch.sh
+exec_always --no-startup-id ~/.config/i3/i3-alternating-layout/alternating_layouts.py
+
+# =========================
+# Cursor (Bibata Classic)
+# =========================
+
+# I3-X11: xrdb / xsetroot don't apply on Wayland - disabled
+# exec_always --no-startup-id xrdb -merge ~/.Xresources
+# exec_always --no-startup-id xsetroot -xcf ~/.icons/Bibata-Modern-Classic/cursors/left_ptr 24
+# SWAY: native cursor theme
+seat seat0 xcursor_theme Bibata-Modern-Classic 24
+
+#exec --no-startup-id pipewire
+#exec --no-startup-id wireplumber
+#exec --no-startup-id pipewire-pulse
+
+# I3-X11: x11vnc is X11-only - disabled. Use wayvnc on sway if needed.
+# e.g. exec wayvnc 0.0.0.0 5900
+# exec_always --no-startup-id bash -c 'pkill x11vnc; sleep 1; GEOM=$(cat ~/.config/i3/.vnc_geometry 2>/dev/null); [ -z "$GEOM" ] && GEOM="1024x600+0+0"; x11vnc -display :0 -clip "$GEOM" -noxdamage -repeat -shared -viewonly'
+
+# Wallpaper (random on login)
+# SWAY: swaybg instead of feh (feh is X11-only)
+exec --no-startup-id sh -c 'WALL=$(find ~/Pictures/wallpapers -type f | shuf -n 1); swaybg -i "$WALL" -m fill &'
+output * bg ~/Pictures/wallpapers/3d-model.jpg fill
+
+# =========================
+# Catppuccin Mocha Colors
+# =========================
+
+# Minimal pixel borders (no titlebars) to match the polybar islands
+default_border pixel 2
+default_floating_border pixel 2
+
+# Gaps are required to actually SEE rounded corners on tiled windows.
+# Without gaps, neighbours cover the rounded part and windows look square.
+gaps inner 10
+gaps outer 5
+smart_gaps on
+smart_borders on
+hide_edge_borders smart
+
+client.focused          #f5c2e7 #f5c2e7 #1e1e2e #f5c2e7 #f5c2e7
+client.focused_inactive #313244 #313244 #cdd6f4 #313244 #313244
+client.unfocused        #1e1e2e #1e1e2e #6c7086 #1e1e2e #1e1e2e
+client.urgent           #f38ba8 #f38ba8 #1e1e2e #f38ba8 #f38ba8
+client.placeholder      #181825 #181825 #6c7086 #181825 #181825
+
+# =========================
+# Audio
+# =========================
+
+bindsym XF86AudioRaiseVolume exec --no-startup-id pactl set-sink-volume @DEFAULT_SINK@ +5%
+bindsym XF86AudioLowerVolume exec --no-startup-id pactl set-sink-volume @DEFAULT_SINK@ -5%
+bindsym XF86AudioMute exec --no-startup-id pactl set-sink-mute @DEFAULT_SINK@ toggle
+bindsym XF86AudioMicMute exec --no-startup-id pactl set-source-mute @DEFAULT_SOURCE@ toggle
+
+# =========================
+# Media controls
+# =========================
+
+bindsym XF86AudioPlay exec --no-startup-id playerctl play-pause
+bindsym XF86AudioPause exec --no-startup-id playerctl play-pause
+bindsym XF86AudioNext exec --no-startup-id playerctl next
+bindsym XF86AudioPrev exec --no-startup-id playerctl previous
+bindsym XF86AudioStop exec --no-startup-id playerctl stop
+
+# =========================
+# Brightness
+# =========================
+
+bindsym XF86MonBrightnessUp exec --no-startup-id brightnessctl set +10%
+bindsym XF86MonBrightnessDown exec --no-startup-id brightnessctl set 10%-
+
+# =========================
+# Mouse
+# =========================
+
+floating_modifier $mod
+# I3 was: tiling_drag modifier titlebar -> SWAY syntax:
+tiling_drag enable
+
+# =========================
+# Apps
+# =========================
+
+bindsym $mod+Return exec $term
+bindsym $mod+r exec $term
+
+# NOTE: system rofi (1.7.5) is X11 build, runs via XWayland on sway.
+# For native Wayland consider wofi or rofi-wayland later. Same binds kept.
+bindsym $mod+space exec --no-startup-id $menu
+bindsym $mod+d exec --no-startup-id $menu
+
+bindsym $mod+q kill
+bindsym $mod+b exec firefox
+bindsym $mod+e exec /home/dxomg/.local/bin/dolphin-catppuccin
+
+# SWAY: flameshot is X11-oriented. grim is installed and native.
+# Keeping flameshot bind, plus grim fallback on Shift+Print.
+bindsym Print exec flameshot gui
+bindsym Shift+Print exec sh -c 'grim ~/Pictures/screenshot-$(date +%Y%m%d-%H%M%S).png'
+# With slurp installed you could do selection: grim -g "$(slurp)" - | wl-copy
+
+# NOTE: screen.sh is xrandr-based (X11-only). Kept but needs a kanshi/wdisplays rewrite on sway.
+bindsym $mod+n exec alacritty -e "/home/dxomg/.config/i3/scripts/screen.sh"
+
+# =========================
+# Wallpaper control
+# =========================
+
+# I3-X11 was: feh --bg-fill --randomize ~/Pictures/wallpapers/*
+bindsym $mod+Shift+w exec --no-startup-id sh -c 'WALL=$(find ~/Pictures/wallpapers -type f | shuf -n 1); pkill swaybg; swaybg -i "$WALL" -m fill &'
+
+# =========================
+# Focus
+# =========================
+
+bindsym $mod+j focus left
+bindsym $mod+k focus down
+bindsym $mod+l focus up
+bindsym $mod+semicolon focus right
+
+bindsym $mod+Left focus left
+bindsym $mod+Down focus down
+bindsym $mod+Up focus up
+bindsym $mod+Right focus right
+
+# =========================
+# Move windows
+# =========================
+
+bindsym $mod+Shift+j move left
+bindsym $mod+Shift+k move down
+bindsym $mod+Shift+l move up
+bindsym $mod+Shift+semicolon move right
+
+bindsym $mod+Shift+Left move left
+bindsym $mod+Shift+Down move down
+bindsym $mod+Shift+Up move up
+bindsym $mod+Shift+Right move right
+
+# =========================
+# Layouts
+# =========================
+
+bindsym $mod+h split h
+bindsym $mod+Shift+v split v
+
+bindsym $mod+v floating toggle
+bindsym $mod+f fullscreen toggle
+
+bindsym $mod+s layout stacking
+bindsym $mod+w layout tabbed
+bindsym $mod+x layout toggle split
+
+bindsym $mod+Tab focus mode_toggle
+bindsym $mod+a focus parent
+
+# =========================
+# Workspaces
+# =========================
+
+set $ws1  "1"
+set $ws2  "2"
+set $ws3  "3"
+set $ws4  "4"
+set $ws5  "5"
+set $ws6  "6"
+set $ws7  "7"
+set $ws8  "8"
+set $ws9  "9"
+set $ws10 "10"
+
+bindsym $mod+1 workspace number $ws1
+bindsym $mod+2 workspace number $ws2
+bindsym $mod+3 workspace number $ws3
+bindsym $mod+4 workspace number $ws4
+bindsym $mod+5 workspace number $ws5
+bindsym $mod+6 workspace number $ws6
+bindsym $mod+7 workspace number $ws7
+bindsym $mod+8 workspace number $ws8
+bindsym $mod+9 workspace number $ws9
+bindsym $mod+0 workspace number $ws10
+
+bindsym $mod+Shift+1 move container to workspace number $ws1
+bindsym $mod+Shift+2 move container to workspace number $ws2
+bindsym $mod+Shift+3 move container to workspace number $ws3
+bindsym $mod+Shift+4 move container to workspace number $ws4
+bindsym $mod+Shift+5 move container to workspace number $ws5
+bindsym $mod+Shift+6 move container to workspace number $ws6
+bindsym $mod+Shift+7 move container to workspace number $ws7
+bindsym $mod+Shift+8 move container to workspace number $ws8
+bindsym $mod+Shift+9 move container to workspace number $ws9
+bindsym $mod+Shift+0 move container to workspace number $ws10
+
+# =========================
+# Reload / restart
+# =========================
+
+bindsym $mod+Shift+c reload
+bindsym $mod+Shift+r restart
+
+# SWAY: swaynag + swaymsg instead of i3-nagbar + i3-msg
+bindsym $mod+Shift+e exec "swaynag -t warning \
+-m 'Do you really want to exit sway?' \
+-B 'Exit sway' 'swaymsg exit'"
+
+# =========================
+# BAR (swaybar + i3blocks - polybar is X11-only)
+# =========================
+# I3 used ~/.config/polybar/launch.sh - disabled above.
+# Reusing your existing i3blocks config (already installed).
+
+bar {
+    position top
+    status_command i3blocks -c ~/.config/i3blocks/config
+    font pango:JetBrainsMono Nerd Font 9
+    colors {
+        background #1e1e2e
+        statusline #cdd6f4
+        separator #6c7086
+        focused_workspace  #f5c2e7 #f5c2e7 #1e1e2e
+        active_workspace   #313244 #313244 #cdd6f4
+        inactive_workspace #1e1e2e #1e1e2e #6c7086
+        urgent_workspace   #f38ba8 #f38ba8 #1e1e2e
+    }
+}
+
+# XWayland: leave enabled so X11 rofi/flameshot still run
+xwayland enable
+
+include /etc/sway/config.d/*

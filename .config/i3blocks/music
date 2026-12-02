@@ -1,0 +1,145 @@
+#!/bin/bash
+# i3blocks/polybar music block - shows current track via playerctl (MPRIS)
+# Works with Spotify (flatpak + spicetify), VLC, mpv, Firefox, Chrome, etc.
+#
+# Hardened against hangs: every playerctl call is wrapped in `timeout`
+# because a single unresponsive MPRIS player would otherwise block the
+# script, leaving the bar showing stale output (or piling up overlapping
+# runs, since polybar polls this every second on every monitor).
+#
+# Click actions (handled by the bar config, not here):
+#   click         : play/pause
+#   scroll up     : previous track
+#   scroll down   : next track
+
+# Polybar may run scripts under a POSIX locale, which makes ${#}, cut -c
+# etc. count bytes instead of characters and slices multibyte UTF-8 chars
+# in half (polybar then drops the broken bytes and the title garbles).
+export LC_ALL=C.utf8 2>/dev/null || export LC_ALL=en_US.utf8 2>/dev/null || true
+
+TMO=2  # seconds: upper bound for any single playerctl call
+PC="timeout $TMO playerctl"
+
+# Pick one player and stick to it for this run: prefer a Playing one,
+# else the first one listed. Bare `playerctl` follows "most recent",
+# which flaps between players (e.g. browser ad vs Spotify).
+P=""
+while IFS= read -r p; do
+  [ -n "$p" ] || continue
+  if [ -z "$P" ]; then
+    P="$p"  # first candidate (covers Paused/Stopped-only case)
+  fi
+  st=$(timeout $TMO playerctl -p "$p" status 2>/dev/null) || continue
+  if [ "$st" = "Playing" ]; then
+    P="$p"
+    STATUS="$st"
+    break
+  fi
+done < <(timeout $TMO playerctl -l 2>/dev/null)
+
+# No player available -> show nothing (keeps bar clean)
+[ -z "$P" ] && exit 0
+
+# Reuse the status we already fetched when possible
+if [ -z "$STATUS" ]; then
+  STATUS=$(timeout $TMO playerctl -p "$P" status 2>/dev/null) || exit 0
+fi
+[ -z "$STATUS" ] && exit 0
+
+artist=$(timeout $TMO playerctl -p "$P" metadata artist 2>/dev/null)
+title=$(timeout $TMO playerctl -p "$P" metadata title 2>/dev/null)
+player=$(timeout $TMO playerctl -p "$P" metadata --format '{{playerName}}' 2>/dev/null)
+
+if [ "$STATUS" = "Playing" ]; then
+  icon=""
+elif [ "$STATUS" = "Paused" ]; then
+  icon=""
+else
+  icon=""
+fi
+
+if [ -n "$artist" ] && [ -n "$title" ]; then
+  text="$artist - $title"
+elif [ -n "$title" ]; then
+  text="$title"
+elif [ -n "$artist" ]; then
+  text="$artist"
+else
+  # Fallback: show player name + status (e.g. spotify paused with no metadata)
+  text="$player $STATUS"
+fi
+
+# Trim whitespace/newlines (keep full text - scrolling handles overflow)
+text=$(echo "$text" | tr -d '\n' | sed 's/^ *//;s/ *$//')
+[ -z "$text" ] && exit 0
+# Hard cap to avoid absurdly long scroll cycles
+text=$(echo "$text" | cut -c1-100)
+
+# Song time: position / length as m:ss (e.g. 1:23 / 3:45).
+# A hanging position query must not kill the whole line: on failure we
+# just show the title without the time suffix.
+fmt_time() {
+  # $1 = seconds (int, floor)
+  s=$1
+  [ -z "$s" ] && return 1
+  h=$((s / 3600)); m=$(( (s % 3600) / 60 )); sec=$((s % 60))
+  if [ "$h" -gt 0 ]; then
+    printf "%d:%02d:%02d" "$h" "$m" "$sec"
+  else
+    printf "%d:%02d" "$m" "$sec"
+  fi
+}
+
+time_str=""
+if pos_sec=$(timeout $TMO playerctl -p "$P" position 2>/dev/null | cut -d. -f1); then
+  if [ -n "$pos_sec" ] && [ "$pos_sec" -ge 0 ] 2>/dev/null; then
+    pos_fmt=$(fmt_time "$pos_sec")
+    if len_us=$(timeout $TMO playerctl -p "$P" metadata mpris:length 2>/dev/null); then
+      if [ -n "$len_us" ] && [ "$len_us" -gt 0 ] 2>/dev/null; then
+        time_str="$pos_fmt / $(fmt_time $((len_us / 1000000)))"
+      fi
+    fi
+    if [ -z "$time_str" ]; then
+      # fallback: try playerctl's own duration formatting
+      if len_fmt=$(timeout $TMO playerctl -p "$P" metadata --format '{{duration(length)}}' 2>/dev/null); then
+        [ -n "$len_fmt" ] && time_str="$pos_fmt / $len_fmt" || time_str="$pos_fmt"
+      else
+        time_str="$pos_fmt"
+      fi
+    fi
+  fi
+fi
+
+if [ -n "$time_str" ]; then
+  suffix=" ($time_str)"
+else
+  suffix=""
+fi
+
+# Scrolling marquee: fixed-width window so the center island stays
+# truly centered (constant width, no jitter). Offset from epoch so all
+# bars/monitors stay in sync with no state file.
+# Visible title width = total budget minus "icon + suffix" overhead.
+# Kept conservative so text never spills past the island's rounded edge
+# (JetBrainsMono Nerd Font runs wide: ~8px/char at size 9).
+total_max=${BAR_TITLE_MAX:-60}
+win=$((total_max - ${#suffix} - 4))
+[ "$win" -lt 10 ] && win=10
+[ "$win" -gt 32 ] && win=32
+
+len=${#text}
+if [ "$len" -gt "$win" ]; then
+  pad="   •   "
+  cycle_text="${text}${pad}"
+  cycle_len=${#cycle_text}
+  now=$(date +%s)
+  off=$((now % cycle_len))
+  doubled="${cycle_text}${cycle_text}"
+  display=$(echo "$doubled" | cut -c$((off + 1))-$((off + win)))
+else
+  display="$text"
+fi
+
+echo "$icon $display$suffix"
+# Second line for i3blocks compat (polybar only reads first line)
+echo "$icon $display$suffix"

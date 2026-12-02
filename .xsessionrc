@@ -1,0 +1,3 @@
+# Bibata Classic cursor for X sessions (sourced by Debian Xsession on login)
+export XCURSOR_THEME=Bibata-Modern-Classic
+export XCURSOR_SIZE=24

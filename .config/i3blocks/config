@@ -1,0 +1,57 @@
+[music-prev]
+command=/home/dxomg/.config/i3blocks/music-button
+instance=prev
+interval=once
+signal=1
+color=#89dceb
+
+[music-toggle]
+command=/home/dxomg/.config/i3blocks/music-button
+instance=toggle
+interval=1
+signal=1
+color=#f5c2e7
+
+[music-next]
+command=/home/dxomg/.config/i3blocks/music-button
+instance=next
+interval=once
+signal=1
+color=#89dceb
+
+[music]
+command=/home/dxomg/.config/i3blocks/music
+interval=1
+signal=1
+color=#f5c2e7
+
+[cpu]
+command=bash -c 'cpu_usage=$(top -bn1 | grep "Cpu(s)" | awk '"'"'{print int($2+$4)}'"'"'); cpu_temp=$(sensors | grep "Package id 0" | grep -oP '"'"'(?<=\+)[0-9.]+'"'"' | head -1); echo " ${cpu_usage}% ${cpu_temp}°C"'
+interval=1
+color=#cba6f7
+
+[gpu]
+command=bash -c 'gpu_usage=$(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader 2>/dev/null | tr -d " %"); gpu_temp=$(nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader 2>/dev/null | tr -d " "); echo "󰢮 ${gpu_usage}% ${gpu_temp}°C"'
+interval=1
+color=#a6e3a1
+
+[mem]
+command=free -h | awk '/Mem:/ {print " " $3 "/" $2}'
+interval=5
+color=#89dceb
+
+[volume]
+command=bash -c 'if pactl get-sink-mute @DEFAULT_SINK@ | grep -q yes; then echo "  MUTED"; else vol=$(pactl get-sink-volume @DEFAULT_SINK@ | awk -F"/" '"'"'{print $2}'"'"' | head -n1 | tr -d " %"); if [ "$vol" -ge 50 ]; then echo "  ${vol}%"; elif [ "$vol" -gt 0 ]; then echo "  ${vol}%"; else echo "  ${vol}%"; fi; fi'
+interval=1
+signal=1
+color=#a6e3a1
+
+[battery]
+command=acpi -b | awk -F', ' '{print "BAT " $2}'
+interval=30
+color=#fab387
+
+[time]
+command=date '+%a %d %b  %I:%M %p'
+interval=1
+color=#f5c2e7
